@@ -1,0 +1,34 @@
+package com.meshapi.sdk.types.models;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+import java.util.List;
+
+/**
+ * A provider offering for a model in the catalog.
+ */
+@JsonIgnoreProperties(ignoreUnknown = true)
+public class ModelProviderOut {
+
+    /** Provider slug. */
+    @JsonProperty("provider")
+    public String provider;
+
+    /**
+     * Request parameters this provider accepts for the model. {@code null}
+     * when not published.
+     *
+     * @since spec v1.0.460
+     */
+    @JsonProperty("supported_parameters")
+    public List<String> supportedParameters;
+
+    /**
+     * @param parameter request parameter name
+     * @return {@code true} if this provider lists the parameter as supported
+     */
+    public boolean supportsParameter(String parameter) {
+        return supportedParameters != null && supportedParameters.contains(parameter);
+    }
+}
