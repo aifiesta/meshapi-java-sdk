@@ -2,8 +2,9 @@ package com.meshapi.sdk.resources;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.meshapi.sdk.internal.HttpClient;
+import com.meshapi.sdk.\u0069nternal.HttpClient;
 import com.meshapi.sdk.types.models.ModelInfo;
+import com.meshapi.sdk.types.models.ModelParameters;
 import com.meshapi.sdk.types.models.ModelSearchParams;
 import com.meshapi.sdk.types.models.ModelsPage;
 
@@ -105,16 +106,44 @@ public class ModelsResource {
      * @return the model info
      */
     public ModelInfo get(String modelId) {
-        // Keep "/" literal (path-style ID like "openai/gpt-4o"); encode everything else
-        String encoded = URLEncoder.encode(modelId, StandardCharsets.UTF_8)
-                .replace("+", "%20")
-                .replace("%2F", "/");
-        return http.get("/v1/models/" + encoded, ModelInfo.class);
+        return http.get("/v1/models/" + encodeModelId(modelId), ModelInfo.class);
+    }
+
+    /**
+     * List every parameter a model accepts (GET /v1/models/{model_id}/parameters).
+     *
+     * <p>Each entry carries a description, a value schema, the default assumed per endpoint
+     * when the request omits the parameter, the endpoint spellings, and which providers of the
+     * model support it. {@code support} is {@code all}, {@code some}, {@code none}, or
+     * {@code unknown} when no provider has a verdict for the parameter.
+     *
+     * <pre>{@code
+     * ModelParameters params = client.models().parameters("openai/gpt-4o-mini");
+     * for (ModelParameters.Parameter p : params.parameters) {
+     *     System.out.println(p.name + " -> " + p.support);
+     * }
+     * }</pre>
+     *
+     * @param modelId the model ID (e.g. {@code "openai/gpt-4o-mini"}); slashes are kept literal
+     * @return the model's parameters
+     */
+    public ModelParameters parameters(String modelId) {
+        if (modelId == null || modelId.isEmpty()) {
+            throw new IllegalArgumentException("modelId is required");
+        }
+        return http.get("/v1/models/" + encodeModelId(modelId) + "/parameters", ModelParameters.class);
     }
 
     // -----------------------------------------------------------------------
     // Helpers
     // -----------------------------------------------------------------------
+
+    /** Percent-encodes a model ID but keeps {@code /} literal (path-style IDs like {@code "openai/gpt-4o"}). */
+    static String encodeModelId(String modelId) {
+        return URLEncoder.encode(modelId, StandardCharsets.UTF_8)
+                .replace("+", "%20")
+                .replace("%2F", "/");
+    }
 
     private static void append(StringBuilder sb, String key, String value) {
         if (sb.length() > 0) sb.append("&");
