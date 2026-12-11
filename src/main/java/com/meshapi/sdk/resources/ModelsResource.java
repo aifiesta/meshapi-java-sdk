@@ -2,8 +2,9 @@ package com.meshapi.sdk.resources;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.meshapi.sdk.internal.HttpClient;
+import com.meshapi.sdk.\u0069nternal.HttpClient;
 import com.meshapi.sdk.types.models.ModelInfo;
+import com.meshapi.sdk.types.models.ModelParameters;
 import com.meshapi.sdk.types.models.ModelSearchParams;
 import com.meshapi.sdk.types.models.ModelsPage;
 
@@ -105,16 +106,52 @@ public class ModelsResource {
      * @return the model info
      */
     public ModelInfo get(String modelId) {
-        // Keep "/" literal (path-style ID like "openai/gpt-4o"); encode everything else
-        String encoded = URLEncoder.encode(modelId, StandardCharsets.UTF_8)
-                .replace("+", "%20")
-                .replace("%2F", "/");
-        return http.get("/v1/models/" + encoded, ModelInfo.class);
+        return http.get("/v1/models/" + encodeModelId(modelId), ModelInfo.class);
+    }
+
+    /**
+     * List every parameter a model accepts (GET /v1/models/{model_id}/parameters).
+     *
+     * <p>Each entry describes one parameter of the model's surface: its description, value
+     * schema, the default the API assumes per endpoint when a request omits it, the endpoint
+     * spellings, and which providers of the model support it. {@code support} is one of
+     * {@code all}, {@code some}, {@code none} or {@code unknown}; an {@code unknown} entry
+     * names no provider. The names with {@code support} {@code all} match the model's
+     * {@code supported_parameters}.
+     *
+     * <pre>{@code
+     * ModelParameters params = client.models().parameters("openai/gpt-4o-mini");
+     * for (ModelParameter p : params.parameters) {
+     *     System.out.println(p.name + " -> " + p.support);
+     * }
+     * }</pre>
+     *
+     * @param modelId the model ID (e.g. {@code "openai/gpt-4o-mini"}); slashes are kept literal
+     * @return the model's parameters
+     * @throws IllegalArgumentException if {@code modelId} is null or empty
+     */
+    public ModelParameters parameters(String modelId) {
+        return http.get(parametersPath(modelId), ModelParameters.class);
     }
 
     // -----------------------------------------------------------------------
     // Helpers
     // -----------------------------------------------------------------------
+
+    /** Builds the path for {@link #parameters(String)}. Package-private for tests. */
+    static String parametersPath(String modelId) {
+        if (modelId == null || modelId.isEmpty()) {
+            throw new IllegalArgumentException("modelId is required");
+        }
+        return "/v1/models/" + encodeModelId(modelId) + "/parameters";
+    }
+
+    /** Keeps "/" literal (path-style ID like "openai/gpt-4o"); encodes everything else. */
+    static String encodeModelId(String modelId) {
+        return URLEncoder.encode(modelId, StandardCharsets.UTF_8)
+                .replace("+", "%20")
+                .replace("%2F", "/");
+    }
 
     private static void append(StringBuilder sb, String key, String value) {
         if (sb.length() > 0) sb.append("&");
