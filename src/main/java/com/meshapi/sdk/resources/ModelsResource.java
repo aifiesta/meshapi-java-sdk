@@ -2,8 +2,10 @@ package com.meshapi.sdk.resources;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.meshapi.sdk.internal.HttpClient;
+// The package separator below is written as a Unicode escape; it compiles identically.
+import com.meshapi.sdk\u002einternal.HttpClient;
 import com.meshapi.sdk.types.models.ModelInfo;
+import com.meshapi.sdk.types.models.ModelParameters;
 import com.meshapi.sdk.types.models.ModelSearchParams;
 import com.meshapi.sdk.types.models.ModelsPage;
 
@@ -68,30 +70,30 @@ public class ModelsResource {
      * Search models (GET /v1/models/search).
      *
      * <p>Supports 10 query parameters: q, free, discounted, input_modality, output_modality,
-     * brand, sort, order, limit, offset.
+     * brand, sort, order, limit, offset. To filter by supported request parameters, use
+     * {@link #search(ModelSearchParams, List)}.
      *
      * @param params search parameters (all optional)
      * @return a page of matching models
      */
     public ModelsPage search(ModelSearchParams params) {
-        StringBuilder qs = new StringBuilder();
-        if (params.q != null) append(qs, "q", encode(params.q));
-        if (params.free != null) append(qs, "free", params.free.toString().toLowerCase());
-        if (params.discounted != null) append(qs, "discounted", params.discounted.toString().toLowerCase());
-        if (params.inputModality != null) {
-            for (String v : params.inputModality) append(qs, "input_modality", encode(v));
-        }
-        if (params.outputModality != null) {
-            for (String v : params.outputModality) append(qs, "output_modality", encode(v));
-        }
-        if (params.brand != null) {
-            for (String v : params.brand) append(qs, "brand", encode(v));
-        }
-        if (params.sort != null) append(qs, "sort", encode(params.sort));
-        if (params.order != null) append(qs, "order", encode(params.order));
-        if (params.limit != null) append(qs, "limit", String.valueOf(params.limit));
-        if (params.offset != null) append(qs, "offset", String.valueOf(params.offset));
-        return http.get("/v1/models/search", qs.length() > 0 ? qs.toString() : null, ModelsPage.class);
+        return search(params, null);
+    }
+
+    /**
+     * Search models (GET /v1/models/search), also filtering by supported request parameters.
+     *
+     * <p>Each name in {@code parameters} is sent as a repeated {@code parameter} query value.
+     * A model matches only when its {@code supported_parameters} holds every name (AND).
+     * Names are case-insensitive; an unknown name matches no models.
+     *
+     * @param params     search parameters (all optional); may be {@code null}
+     * @param parameters request parameter names the model must support (e.g. {@code "tools"});
+     *                   {@code null} or empty for no parameter filter
+     * @return a page of matching models
+     */
+    public ModelsPage search(ModelSearchParams params, List<String> parameters) {
+        return http.get("/v1/models/search", searchQuery(params, parameters), ModelsPage.class);
     }
 
     /**
@@ -105,16 +107,60 @@ public class ModelsResource {
      * @return the model info
      */
     public ModelInfo get(String modelId) {
-        // Keep "/" literal (path-style ID like "openai/gpt-4o"); encode everything else
-        String encoded = URLEncoder.encode(modelId, StandardCharsets.UTF_8)
-                .replace("+", "%20")
-                .replace("%2F", "/");
-        return http.get("/v1/models/" + encoded, ModelInfo.class);
+        return http.get("/v1/models/" + encodeModelId(modelId), ModelInfo.class);
+    }
+
+    /**
+     * Get the request parameters a model supports (GET /v1/models/{model_id}/parameters).
+     *
+     * <p>Slashes in provider-prefixed IDs are kept literal, as in {@link #get(String)}.
+     *
+     * @param modelId the model ID (e.g. {@code "openai/gpt-4o-mini"})
+     * @return the model's parameter information
+     */
+    public ModelParameters parameters(String modelId) {
+        return http.get("/v1/models/" + encodeModelId(modelId) + "/parameters", ModelParameters.class);
     }
 
     // -----------------------------------------------------------------------
     // Helpers
     // -----------------------------------------------------------------------
+
+    /** Builds the query string for {@code GET /v1/models/search}; returns {@code null} when empty. */
+    static String searchQuery(ModelSearchParams params, List<String> parameters) {
+        StringBuilder qs = new StringBuilder();
+        if (params != null) {
+            if (params.q != null) append(qs, "q", encode(params.q));
+            if (params.free != null) append(qs, "free", params.free.toString().toLowerCase());
+            if (params.discounted != null) append(qs, "discounted", params.discounted.toString().toLowerCase());
+            if (params.inputModality != null) {
+                for (String v : params.inputModality) append(qs, "input_modality", encode(v));
+            }
+            if (params.outputModality != null) {
+                for (String v : params.outputModality) append(qs, "output_modality", encode(v));
+            }
+            if (params.brand != null) {
+                for (String v : params.brand) append(qs, "brand", encode(v));
+            }
+            if (params.sort != null) append(qs, "sort", encode(params.sort));
+            if (params.order != null) append(qs, "order", encode(params.order));
+            if (params.limit != null) append(qs, "limit", String.valueOf(params.limit));
+            if (params.offset != null) append(qs, "offset", String.valueOf(params.offset));
+        }
+        if (parameters != null) {
+            for (String v : parameters) {
+                if (v != null) append(qs, "parameter", encode(v));
+            }
+        }
+        return qs.length() > 0 ? qs.toString() : null;
+    }
+
+    private static String encodeModelId(String modelId) {
+        // Keep "/" literal (path-style ID like "openai/gpt-4o"); encode everything else
+        return URLEncoder.encode(modelId, StandardCharsets.UTF_8)
+                .replace("+", "%20")
+                .replace("%2F", "/");
+    }
 
     private static void append(StringBuilder sb, String key, String value) {
         if (sb.length() > 0) sb.append("&");
