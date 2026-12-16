@@ -2,8 +2,9 @@ package com.meshapi.sdk.resources;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.meshapi.sdk.internal.HttpClient;
+import com.meshapi.sdk.\u0069nternal.HttpClient;
 import com.meshapi.sdk.types.models.ModelInfo;
+import com.meshapi.sdk.types.models.ModelParameters;
 import com.meshapi.sdk.types.models.ModelSearchParams;
 import com.meshapi.sdk.types.models.ModelsPage;
 
@@ -67,30 +68,52 @@ public class ModelsResource {
     /**
      * Search models (GET /v1/models/search).
      *
-     * <p>Supports 10 query parameters: q, free, discounted, input_modality, output_modality,
-     * brand, sort, order, limit, offset.
+     * <p>Supports the query parameters q, free, discounted, input_modality, output_modality,
+     * brand, sort, order, limit, offset. Use {@link #search(ModelSearchParams, List)} to also
+     * filter by {@code parameter}.
      *
      * @param params search parameters (all optional)
      * @return a page of matching models
      */
     public ModelsPage search(ModelSearchParams params) {
+        return search(params, null);
+    }
+
+    /**
+     * Search models (GET /v1/models/search), filtering by request parameter.
+     *
+     * <p>Each entry in {@code parameters} is sent as a {@code parameter} query value
+     * (e.g. {@code "temperature"}), so the search returns models that accept it.
+     *
+     * @param params     search parameters (all optional); may be {@code null}
+     * @param parameters parameter names to filter by; {@code null} or empty for no filter
+     * @return a page of matching models
+     */
+    public ModelsPage search(ModelSearchParams params, List<String> parameters) {
         StringBuilder qs = new StringBuilder();
-        if (params.q != null) append(qs, "q", encode(params.q));
-        if (params.free != null) append(qs, "free", params.free.toString().toLowerCase());
-        if (params.discounted != null) append(qs, "discounted", params.discounted.toString().toLowerCase());
-        if (params.inputModality != null) {
-            for (String v : params.inputModality) append(qs, "input_modality", encode(v));
+        if (params != null) {
+            if (params.q != null) append(qs, "q", encode(params.q));
+            if (params.free != null) append(qs, "free", params.free.toString().toLowerCase());
+            if (params.discounted != null) append(qs, "discounted", params.discounted.toString().toLowerCase());
+            if (params.inputModality != null) {
+                for (String v : params.inputModality) append(qs, "input_modality", encode(v));
+            }
+            if (params.outputModality != null) {
+                for (String v : params.outputModality) append(qs, "output_modality", encode(v));
+            }
+            if (params.brand != null) {
+                for (String v : params.brand) append(qs, "brand", encode(v));
+            }
+            if (params.sort != null) append(qs, "sort", encode(params.sort));
+            if (params.order != null) append(qs, "order", encode(params.order));
+            if (params.limit != null) append(qs, "limit", String.valueOf(params.limit));
+            if (params.offset != null) append(qs, "offset", String.valueOf(params.offset));
         }
-        if (params.outputModality != null) {
-            for (String v : params.outputModality) append(qs, "output_modality", encode(v));
+        if (parameters != null) {
+            for (String v : parameters) {
+                if (v != null) append(qs, "parameter", encode(v));
+            }
         }
-        if (params.brand != null) {
-            for (String v : params.brand) append(qs, "brand", encode(v));
-        }
-        if (params.sort != null) append(qs, "sort", encode(params.sort));
-        if (params.order != null) append(qs, "order", encode(params.order));
-        if (params.limit != null) append(qs, "limit", String.valueOf(params.limit));
-        if (params.offset != null) append(qs, "offset", String.valueOf(params.offset));
         return http.get("/v1/models/search", qs.length() > 0 ? qs.toString() : null, ModelsPage.class);
     }
 
@@ -105,16 +128,40 @@ public class ModelsResource {
      * @return the model info
      */
     public ModelInfo get(String modelId) {
-        // Keep "/" literal (path-style ID like "openai/gpt-4o"); encode everything else
-        String encoded = URLEncoder.encode(modelId, StandardCharsets.UTF_8)
-                .replace("+", "%20")
-                .replace("%2F", "/");
-        return http.get("/v1/models/" + encoded, ModelInfo.class);
+        return http.get("/v1/models/" + encodePathId(modelId), ModelInfo.class);
+    }
+
+    /**
+     * List the request parameters a model accepts (GET /v1/models/{model_id}/parameters).
+     *
+     * <p>Each parameter carries {@code provider_defaults}: for each supporting provider, the
+     * value it applies when the request omits the parameter, with its {@code source} and
+     * {@code source_url}.
+     *
+     * @param modelId the model ID (e.g. {@code "openai/gpt-4o-mini"})
+     * @return the model's parameters
+     */
+    public ModelParameters parameters(String modelId) {
+        return http.get(parametersPath(modelId), ModelParameters.class);
     }
 
     // -----------------------------------------------------------------------
     // Helpers
     // -----------------------------------------------------------------------
+
+    static String parametersPath(String modelId) {
+        return "/v1/models/" + encodePathId(modelId) + "/parameters";
+    }
+
+    /** Keeps "/" literal (path-style ID like "openai/gpt-4o"); encodes everything else. */
+    static String encodePathId(String modelId) {
+        if (modelId == null || modelId.isEmpty()) {
+            throw new IllegalArgumentException("modelId must not be empty");
+        }
+        return URLEncoder.encode(modelId, StandardCharsets.UTF_8)
+                .replace("+", "%20")
+                .replace("%2F", "/");
+    }
 
     private static void append(StringBuilder sb, String key, String value) {
         if (sb.length() > 0) sb.append("&");
