@@ -2,59 +2,156 @@ package com.meshapi.sdk.types.audio;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
+/**
+ * Request body for {@code POST /v1/audio/speech}.
+ *
+ * <p>Build instances with {@link #builder()}. Fields left unset are omitted from the JSON body.
+ *
+ * <p>The optional reference fields ({@code reference_audio}, {@code reference_image},
+ * {@code reference_video}) guide generation on models that accept them. Providers that do not
+ * accept a reference drop it and report it in the {@code X-Mesh-Dropped-Parameters} response header.
+ */
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public class SpeechRequest {
-    @JsonProperty("input") public String input;
-    @JsonProperty("model") public String model;
-    @JsonProperty("voice") public String voice;
-    @JsonProperty("stream") public Boolean stream;
-    @JsonProperty("response_format") public String responseFormat;
-    @JsonProperty("language_code") public String languageCode;
-    @JsonProperty("voice_settings") public VoiceSettings voiceSettings;
-    @JsonProperty("pronunciation_dictionary_locators") public List<PronunciationDictionaryLocator> pronunciationDictionaryLocators;
-    @JsonProperty("seed") public Integer seed;
-    @JsonProperty("previous_text") public String previousText;
-    @JsonProperty("next_text") public String nextText;
-    @JsonProperty("previous_request_ids") public List<String> previousRequestIds;
-    @JsonProperty("next_request_ids") public List<String> nextRequestIds;
-    @JsonProperty("apply_text_normalization") public String applyTextNormalization;
-    @JsonProperty("apply_language_text_normalization") public Boolean applyLanguageTextNormalization;
-    @JsonProperty("use_pvc_as_ivc") public Boolean usePvcAsIvc;
-    @JsonProperty("enable_logging") public Boolean enableLogging;
-    @JsonProperty("optimize_streaming_latency") public Integer optimizeStreamingLatency;
-    @JsonProperty("speaker") public String speaker;
-    @JsonProperty("target_language_code") public String targetLanguageCode;
-    @JsonProperty("pitch") public Double pitch;
-    @JsonProperty("pace") public Double pace;
-    @JsonProperty("loudness") public Double loudness;
-    @JsonProperty("speech_sample_rate") public Integer speechSampleRate;
-    @JsonProperty("enable_preprocessing") public Boolean enablePreprocessing;
+public final class SpeechRequest {
 
-    private SpeechRequest() {}
+    /** Maximum number of entries accepted in {@code reference_audio}. */
+    public static final int MAX_REFERENCE_AUDIO = 6;
 
-    public static Builder builder() { return new Builder(); }
+    @JsonProperty("model")
+    private final String model;
 
+    @JsonProperty("input")
+    private final String input;
+
+    @JsonProperty("voice")
+    private final String voice;
+
+    @JsonProperty("response_format")
+    private final String responseFormat;
+
+    @JsonProperty("speed")
+    private final Double speed;
+
+    @JsonProperty("reference_audio")
+    private final List<String> referenceAudio;
+
+    @JsonProperty("reference_image")
+    private final String referenceImage;
+
+    @JsonProperty("reference_video")
+    private final String referenceVideo;
+
+    private SpeechRequest(Builder b) {
+        this.model = b.model;
+        this.input = b.input;
+        this.voice = b.voice;
+        this.responseFormat = b.responseFormat;
+        this.speed = b.speed;
+        this.referenceAudio = b.referenceAudio == null
+                ? null
+                : Collections.unmodifiableList(new ArrayList<>(b.referenceAudio));
+        this.referenceImage = b.referenceImage;
+        this.referenceVideo = b.referenceVideo;
+    }
+
+    /** @return a new builder. */
+    public static Builder builder() {
+        return new Builder();
+    }
+
+    public String getModel() { return model; }
+
+    public String getInput() { return input; }
+
+    public String getVoice() { return voice; }
+
+    public String getResponseFormat() { return responseFormat; }
+
+    public Double getSpeed() { return speed; }
+
+    /** @return reference audio clips (1 to 6 entries), or {@code null} when unset. */
+    public List<String> getReferenceAudio() { return referenceAudio; }
+
+    /** @return the reference image, or {@code null} when unset. */
+    public String getReferenceImage() { return referenceImage; }
+
+    /** @return the reference video, or {@code null} when unset. */
+    public String getReferenceVideo() { return referenceVideo; }
+
+    /** Builder for {@link SpeechRequest}. */
     public static final class Builder {
-        private final SpeechRequest req = new SpeechRequest();
+        private String model;
+        private String input;
+        private String voice;
+        private String responseFormat;
+        private Double speed;
+        private List<String> referenceAudio;
+        private String referenceImage;
+        private String referenceVideo;
 
-        public Builder input(String input) { req.input = input; return this; }
-        public Builder model(String model) { req.model = model; return this; }
-        public Builder voice(String voice) { req.voice = voice; return this; }
-        public Builder stream(Boolean stream) { req.stream = stream; return this; }
-        public Builder responseFormat(String responseFormat) { req.responseFormat = responseFormat; return this; }
-        public Builder languageCode(String languageCode) { req.languageCode = languageCode; return this; }
-        public Builder voiceSettings(VoiceSettings voiceSettings) { req.voiceSettings = voiceSettings; return this; }
-        public Builder seed(Integer seed) { req.seed = seed; return this; }
-        public Builder speaker(String speaker) { req.speaker = speaker; return this; }
-        public Builder targetLanguageCode(String targetLanguageCode) { req.targetLanguageCode = targetLanguageCode; return this; }
-        public Builder pitch(Double pitch) { req.pitch = pitch; return this; }
-        public Builder pace(Double pace) { req.pace = pace; return this; }
-        public Builder loudness(Double loudness) { req.loudness = loudness; return this; }
-        public Builder speechSampleRate(Integer speechSampleRate) { req.speechSampleRate = speechSampleRate; return this; }
-        public Builder enablePreprocessing(Boolean enablePreprocessing) { req.enablePreprocessing = enablePreprocessing; return this; }
+        private Builder() {}
 
-        public SpeechRequest build() { return req; }
+        /** Sets the model id. Use an id returned by {@code GET /v1/models}. */
+        public Builder model(String model) { this.model = model; return this; }
+
+        /** Sets the text to synthesize. */
+        public Builder input(String input) { this.input = input; return this; }
+
+        /** Sets the voice. */
+        public Builder voice(String voice) { this.voice = voice; return this; }
+
+        /** Sets the output audio format. */
+        public Builder responseFormat(String responseFormat) { this.responseFormat = responseFormat; return this; }
+
+        /** Sets the playback speed. */
+        public Builder speed(Double speed) { this.speed = speed; return this; }
+
+        /**
+         * Sets reference audio clips (URLs or data URIs), 1 to 6 entries.
+         *
+         * @throws IllegalArgumentException if the list is empty or has more than 6 entries
+         */
+        public Builder referenceAudio(List<String> referenceAudio) {
+            if (referenceAudio != null
+                    && (referenceAudio.isEmpty() || referenceAudio.size() > MAX_REFERENCE_AUDIO)) {
+                throw new IllegalArgumentException(
+                        "referenceAudio must contain between 1 and " + MAX_REFERENCE_AUDIO + " entries");
+            }
+            this.referenceAudio = referenceAudio == null ? null : new ArrayList<>(referenceAudio);
+            return this;
+        }
+
+        /**
+         * Appends one reference audio clip.
+         *
+         * @throws IllegalArgumentException if more than 6 clips would be set
+         */
+        public Builder addReferenceAudio(String clip) {
+            if (this.referenceAudio == null) {
+                this.referenceAudio = new ArrayList<>();
+            }
+            if (this.referenceAudio.size() >= MAX_REFERENCE_AUDIO) {
+                throw new IllegalArgumentException(
+                        "referenceAudio accepts at most " + MAX_REFERENCE_AUDIO + " entries");
+            }
+            this.referenceAudio.add(clip);
+            return this;
+        }
+
+        /** Sets a reference image (URL or data URI). */
+        public Builder referenceImage(String referenceImage) { this.referenceImage = referenceImage; return this; }
+
+        /** Sets a reference video (URL or data URI). */
+        public Builder referenceVideo(String referenceVideo) { this.referenceVideo = referenceVideo; return this; }
+
+        /** @return the built request. */
+        public SpeechRequest build() {
+            return new SpeechRequest(this);
+        }
     }
 }
