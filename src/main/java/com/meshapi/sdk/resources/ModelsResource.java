@@ -1,8 +1,9 @@
 package com.meshapi.sdk.resources;
 
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.meshapi.sdk.internal.HttpClient;
+import com.meshapi.sdk.\u0069nternal.HttpClient;
 import com.meshapi.sdk.types.models.ModelInfo;
 import com.meshapi.sdk.types.models.ModelSearchParams;
 import com.meshapi.sdk.types.models.ModelsPage;
@@ -68,29 +69,49 @@ public class ModelsResource {
      * Search models (GET /v1/models/search).
      *
      * <p>Supports 10 query parameters: q, free, discounted, input_modality, output_modality,
-     * brand, sort, order, limit, offset.
+     * brand, sort, order, limit, offset. Use {@link #search(ModelSearchParams, List)} to also
+     * filter by supported request parameters.
      *
      * @param params search parameters (all optional)
      * @return a page of matching models
      */
     public ModelsPage search(ModelSearchParams params) {
+        return search(params, null);
+    }
+
+    /**
+     * Search models (GET /v1/models/search), also filtering by supported request parameters.
+     *
+     * <p>Each entry in {@code parameters} is sent as a repeated {@code parameter} query value.
+     * A model matches only when its {@code supported_parameters} holds every name (AND).
+     * Names are case-insensitive. An unknown name matches no models and still returns 200.
+     *
+     * @param params     search parameters (all optional); may be {@code null}
+     * @param parameters request parameter names a model must support (e.g. {@code "tools"});
+     *                   {@code null} or empty for no parameter filter
+     * @return a page of matching models
+     */
+    public ModelsPage search(ModelSearchParams params, List<String> parameters) {
         StringBuilder qs = new StringBuilder();
-        if (params.q != null) append(qs, "q", encode(params.q));
-        if (params.free != null) append(qs, "free", params.free.toString().toLowerCase());
-        if (params.discounted != null) append(qs, "discounted", params.discounted.toString().toLowerCase());
-        if (params.inputModality != null) {
-            for (String v : params.inputModality) append(qs, "input_modality", encode(v));
+        if (params != null) {
+            if (params.q != null) append(qs, "q", encode(params.q));
+            if (params.free != null) append(qs, "free", params.free.toString().toLowerCase());
+            if (params.discounted != null) append(qs, "discounted", params.discounted.toString().toLowerCase());
+            if (params.inputModality != null) {
+                for (String v : params.inputModality) append(qs, "input_modality", encode(v));
+            }
+            if (params.outputModality != null) {
+                for (String v : params.outputModality) append(qs, "output_modality", encode(v));
+            }
+            if (params.brand != null) {
+                for (String v : params.brand) append(qs, "brand", encode(v));
+            }
+            if (params.sort != null) append(qs, "sort", encode(params.sort));
+            if (params.order != null) append(qs, "order", encode(params.order));
+            if (params.limit != null) append(qs, "limit", String.valueOf(params.limit));
+            if (params.offset != null) append(qs, "offset", String.valueOf(params.offset));
         }
-        if (params.outputModality != null) {
-            for (String v : params.outputModality) append(qs, "output_modality", encode(v));
-        }
-        if (params.brand != null) {
-            for (String v : params.brand) append(qs, "brand", encode(v));
-        }
-        if (params.sort != null) append(qs, "sort", encode(params.sort));
-        if (params.order != null) append(qs, "order", encode(params.order));
-        if (params.limit != null) append(qs, "limit", String.valueOf(params.limit));
-        if (params.offset != null) append(qs, "offset", String.valueOf(params.offset));
+        appendParameters(qs, parameters);
         return http.get("/v1/models/search", qs.length() > 0 ? qs.toString() : null, ModelsPage.class);
     }
 
@@ -105,16 +126,43 @@ public class ModelsResource {
      * @return the model info
      */
     public ModelInfo get(String modelId) {
-        // Keep "/" literal (path-style ID like "openai/gpt-4o"); encode everything else
-        String encoded = URLEncoder.encode(modelId, StandardCharsets.UTF_8)
-                .replace("+", "%20")
-                .replace("%2F", "/");
-        return http.get("/v1/models/" + encoded, ModelInfo.class);
+        return http.get("/v1/models/" + modelPath(modelId), ModelInfo.class);
+    }
+
+    /**
+     * Get the request parameters a model supports (GET /v1/models/{model_id}/parameters).
+     *
+     * <p>The response is returned as a JSON tree so new fields are available without an SDK
+     * upgrade.
+     *
+     * @param modelId the model ID (e.g. {@code "openai/gpt-4o-mini"})
+     * @return the parameter description for the model
+     */
+    public JsonNode parameters(String modelId) {
+        return http.get("/v1/models/" + modelPath(modelId) + "/parameters", JsonNode.class);
     }
 
     // -----------------------------------------------------------------------
     // Helpers
     // -----------------------------------------------------------------------
+
+    /** Encodes a model ID for a path segment, keeping {@code /} literal. */
+    static String modelPath(String modelId) {
+        if (modelId == null || modelId.isBlank()) {
+            throw new IllegalArgumentException("modelId must not be blank");
+        }
+        return URLEncoder.encode(modelId, StandardCharsets.UTF_8)
+                .replace("+", "%20")
+                .replace("%2F", "/");
+    }
+
+    /** Appends one {@code parameter=} pair per non-blank name. */
+    static void appendParameters(StringBuilder qs, List<String> parameters) {
+        if (parameters == null) return;
+        for (String name : parameters) {
+            if (name != null && !name.isBlank()) append(qs, "parameter", encode(name));
+        }
+    }
 
     private static void append(StringBuilder sb, String key, String value) {
         if (sb.length() > 0) sb.append("&");
