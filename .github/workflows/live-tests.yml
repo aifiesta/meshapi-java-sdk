@@ -71,12 +71,25 @@ jobs:
 
       - name: Run live tests (${{ steps.mode.outputs.value }})
         working-directory: livetests
+        shell: bash   # adds pipefail, so tee cannot hide a failure
         run: |
           if [ "${{ steps.mode.outputs.value }}" = "smoke" ]; then
             mvn test -Dtest=ModelsLiveTest,ChatLiveTest,'InferenceResourcesLiveTest#embeddings_create+responses_create_and_stream',StreamLiveTest,ErrorsLiveTest,ApiVersionLiveTest
           else
             mvn test
+          fi 2>&1 | tee "$RUNNER_TEMP/live-tests.log"
+
+      - name: List failed tests
+        id: failed
+        if: failure()
+        env:
+          LOG: ${{ runner.temp }}/live-tests.log
+        run: |
+          names=""
+          if [ -f "$LOG" ]; then
+            names=$(grep -oE '^\[ERROR\] +[A-Za-z]+LiveTest\.[A-Za-z_]+' "$LOG" | awk '{print $2}' | sort -u | head -10 | tr -cd 'A-Za-z0-9 _.:/()\n-' | paste -sd ',' - | sed 's/,/, /g' || true)
           fi
+          echo "names=${names:-none listed, see the run}" >> "$GITHUB_OUTPUT"
 
       - name: Write job summary
         if: always()
@@ -91,13 +104,14 @@ jobs:
           echo "| Base URL | \`${{ env.MESHAPI_BASE_URL }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "| Model | \`${{ env.MESHAPI_MODEL }}\` |" >> $GITHUB_STEP_SUMMARY
 
+      # Release bot PRs fail on generated code, which their own checks already show.
       - name: Notify Slack
-        if: failure()
+        if: failure() && !startsWith(github.head_ref, 'relbot/')
         uses: slackapi/slack-github-action@91efab103c0de0a537f72a35f6b8cda0ee76bf0a  # v2
         with:
           webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
           webhook-type: incoming-webhook
           payload: |
             {
-              "text": "❌ *Java SDK Live Tests* — ${{ job.status }} · ${{ steps.mode.outputs.value }} suite\nTrigger: `${{ github.event_name }}${{ github.event.schedule && format(' {0}', github.event.schedule) || '' }}` · Base URL: `${{ env.MESHAPI_BASE_URL }}`\n<${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View run> · ${{ github.head_ref || github.ref_name }}"
+              "text": "❌ *Java SDK Live Tests* — ${{ job.status }} · ${{ steps.mode.outputs.value }} suite\nFailed: ${{ steps.failed.outputs.names }}\nTrigger: `${{ github.event_name }}${{ github.event.schedule && format(' {0}', github.event.schedule) || '' }}` · Base URL: `${{ env.MESHAPI_BASE_URL }}`\n<${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View run> · ${{ github.head_ref || github.ref_name }}"
             }
