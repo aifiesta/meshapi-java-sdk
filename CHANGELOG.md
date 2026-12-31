@@ -4,6 +4,8 @@
 
 ### Added
 
+- Live tests use models that are still served, and the failure alert names the failed
+  tests. No change to the SDK itself.
 - Contract drift gate: a reflection dumper (`mvn -Psurface`) and the shared
   `meshapi-contract` check run on every PR against the pinned public spec
   (`contract/openapi.public.json`). Known gaps live in `contract-baseline.json`.
