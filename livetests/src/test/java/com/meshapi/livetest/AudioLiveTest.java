@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class AudioLiveTest extends LiveTestBase {
 
-    private static final String TTS_MODEL = System.getenv().getOrDefault("MESHAPI_TTS_MODEL", "sarvam/bulbul:v2");
+    private static final String TTS_MODEL = System.getenv().getOrDefault("MESHAPI_TTS_MODEL", "sarvam/bulbul:v3");
     private static final String STT_MODEL = System.getenv().getOrDefault("MESHAPI_STT_MODEL", "sarvam/saaras:v3");
 
     @Test

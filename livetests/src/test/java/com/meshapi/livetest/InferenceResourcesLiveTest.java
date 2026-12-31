@@ -1,6 +1,7 @@
 package com.meshapi.livetest;
 
 import com.meshapi.sdk.MeshAPI;
+import com.meshapi.sdk.MeshAPIError;
 import com.meshapi.sdk.types.batch.BatchListResponse;
 import com.meshapi.sdk.types.batch.BatchObject;
 import com.meshapi.sdk.types.batch.BatchRequestItem;
@@ -24,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class InferenceResourcesLiveTest extends LiveTestBase {
 
     /** Not all models support the Batch API; this one is known to have batching enabled. */
-    private static final String BATCH_MODEL = "openai/gpt-5-nano";
+    private static final String BATCH_MODEL = "openai/gpt-4o-mini";
 
     private static List<BatchRequestItem> batchRequests(String tag) {
         BatchRequestItem first = new BatchRequestItem();
@@ -137,9 +138,15 @@ class InferenceResourcesLiveTest extends LiveTestBase {
         assertEquals(batch.id, fetchedBatch.id);
         System.out.printf("[PASS] batches.get -> status=%s%n", fetchedBatch.status);
 
-        BatchObject cancelled = client.batches().cancel(batch.id);
-        assertEquals(batch.id, cancelled.id);
-        System.out.printf("[PASS] batches.cancel -> status=%s%n", cancelled.status);
+        try {
+            BatchObject cancelled = client.batches().cancel(batch.id);
+            assertEquals(batch.id, cancelled.id);
+            System.out.printf("[PASS] batches.cancel -> status=%s%n", cancelled.status);
+        } catch (MeshAPIError e) {
+            // A two-line batch can finish before the cancel arrives.
+            if (!String.valueOf(e.getMessage()).matches("(?s).*Cannot cancel a batch with status '(completed|finalizing)'.*")) throw e;
+            System.out.printf("[PASS] batches.cancel -> %s%n", e.getMessage());
+        }
     }
 
     @Test
